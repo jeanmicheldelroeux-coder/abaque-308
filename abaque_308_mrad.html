@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="308 MRAD">
+<meta name="theme-color" content="#0a0f1e">
+<title>Abaque .308 — MRAD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --bg2: #111827;
+    --bg3: #1a2235;
+    --border: #1e3a5f;
+    --text: #c9d8f0;
+    --muted: #4a6080;
+    --accent: #00b4d8;
+    --accent2: #0077b6;
+    --yellow: #f4a922;
+    --red: #ef4444;
+    --green: #22c55e;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-head: 'Barlow Condensed', sans-serif;
+    --font-body: 'Barlow', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; overflow-x: hidden; }
+
+  /* HEADER */
+  .header {
+    background: linear-gradient(160deg, #0d1b2e 0%, #0a1628 60%, #071020 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(0,180,216,0.04) 40px);
+    pointer-events: none;
+  }
+  .header-inner { display: flex; align-items: center; gap: 14px; position: relative; }
+  .reticle { width: 44px; height: 44px; flex-shrink: 0; }
+  .header-title { font-family: var(--font-head); font-weight: 900; font-size: 22px; letter-spacing: 1px; color: #e8f4ff; line-height: 1.1; }
+  .header-sub { font-family: var(--font-head); font-size: 11px; color: var(--muted); letter-spacing: 2px; font-weight: 600; margin-top: 2px; }
+
+  /* TABS */
+  .tabs { display: flex; background: var(--bg2); border-bottom: 1px solid var(--border); }
+  .tab { flex: 1; padding: 10px 4px; text-align: center; font-family: var(--font-head); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: var(--muted); cursor: pointer; border: none; background: none; border-bottom: 3px solid transparent; transition: all 0.2s; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(0,180,216,0.06); }
+
+  /* CONTROLS */
+  .controls { padding: 12px 16px; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+  .ctrl-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  .ctrl-group { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl-label { font-family: var(--font-head); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: var(--muted); }
+  .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+  .btn-load { padding: 6px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-family: var(--font-head); font-size: 12px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; transition: all 0.2s; }
+  .btn-load.active { border-color: var(--accent); background: rgba(0,180,216,0.12); color: var(--accent); }
+  .slider-wrap { display: flex; align-items: center; gap: 10px; }
+  .slider-val { font-family: var(--font-mono); font-size: 14px; color: var(--accent); min-width: 60px; }
+  input[type=range] { -webkit-appearance: none; width: 140px; height: 4px; background: var(--border); border-radius: 2px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+  select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; font-family: var(--font-head); font-size: 12px; font-weight: 600; outline: none; }
+
+  /* LOAD BADGE */
+  .load-badge { padding: 8px 16px; background: rgba(0,0,0,0.3); border-bottom: 1px solid var(--border); display: flex; gap: 16px; flex-wrap: wrap; font-family: var(--font-head); font-size: 12px; color: var(--muted); letter-spacing: 0.5px; }
+  .load-badge strong { color: var(--text); }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; padding: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { padding: 8px 10px; font-family: var(--font-head); font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; text-align: center; background: var(--bg2); }
+  tbody tr { border-bottom: 1px solid rgba(30,58,95,0.4); }
+  tbody tr:hover { background: rgba(0,180,216,0.05); }
+  tbody td { padding: 9px 10px; text-align: center; white-space: nowrap; }
+  .td-dist { font-family: var(--font-head); font-weight: 700; font-size: 15px; }
+  .td-drop { font-family: var(--font-mono); color: var(--yellow); font-size: 12px; }
+  .mrad-pill { display: inline-block; padding: 3px 12px; border-radius: 4px; font-family: var(--font-mono); font-size: 15px; font-weight: 700; }
+  .wind-pill { display: inline-block; padding: 3px 10px; border-radius: 4px; font-family: var(--font-mono); font-size: 13px; background: rgba(0,180,216,0.1); color: var(--accent); }
+  .td-sub { font-size: 9px; color: var(--red); margin-left: 3px; }
+  .vel-bar { width: 50px; height: 6px; background: var(--border); border-radius: 3px; margin: 0 auto; overflow: hidden; }
+  .vel-fill { height: 100%; border-radius: 3px; }
+
+  /* CHART */
+  .chart-wrap { padding: 12px 16px; }
+  .chart-btns { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .chart-btn { padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-family: var(--font-head); font-size: 11px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; transition: all 0.2s; }
+  .chart-btn.active { border-color: var(--accent); background: rgba(0,180,216,0.12); color: var(--accent); }
+  .chart-bg { background: var(--bg2); border-radius: 8px; border: 1px solid var(--border); overflow: hidden; }
+  svg text { font-family: var(--font-mono); }
+
+  /* COMPARE */
+  .compare-head { font-family: var(--font-head); font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+
+  /* LEGEND */
+  .legend { margin: 12px 16px; padding: 12px 14px; background: var(--bg2); border-radius: 6px; border-left: 3px solid var(--accent2); }
+  .legend-title { font-family: var(--font-head); font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--accent); margin-bottom: 6px; }
+  .legend-grid { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+  .legend-item { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .legend-item strong { color: var(--text); }
+
+  .footer-note { padding: 10px 16px 20px; font-size: 10px; color: var(--muted); line-height: 1.7; letter-spacing: 0.3px; }
+  
+  /* Scan line effect */
+  body::after { content: ''; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 3px); pointer-events: none; z-index: 9999; }
+
+  @media (max-width: 480px) {
+    .header-title { font-size: 18px; }
+    input[type=range] { width: 110px; }
+    .ctrl-row { gap: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <svg class="reticle" viewBox="0 0 44 44" fill="none">
+      <circle cx="22" cy="22" r="20" stroke="#00b4d8" stroke-width="1" opacity="0.6"/>
+      <circle cx="22" cy="22" r="12" stroke="#00b4d8" stroke-width="0.5" opacity="0.4"/>
+      <circle cx="22" cy="22" r="2" fill="#00b4d8" opacity="0.9"/>
+      <line x1="2" y1="22" x2="10" y2="22" stroke="#00b4d8" stroke-width="1.5" opacity="0.8"/>
+      <line x1="34" y1="22" x2="42" y2="22" stroke="#00b4d8" stroke-width="1.5" opacity="0.8"/>
+      <line x1="22" y1="2" x2="22" y2="10" stroke="#00b4d8" stroke-width="1.5" opacity="0.8"/>
+      <line x1="22" y1="34" x2="22" y2="42" stroke="#00b4d8" stroke-width="1.5" opacity="0.8"/>
+      <line x1="14" y1="22" x2="30" y2="22" stroke="#00b4d8" stroke-width="0.5" opacity="0.3"/>
+      <line x1="22" y1="14" x2="22" y2="30" stroke="#00b4d8" stroke-width="0.5" opacity="0.3"/>
+    </svg>
+    <div>
+      <div class="header-title">.308 WIN / 7.62×51</div>
+      <div class="header-sub">ABAQUE BALISTIQUE · MRAD · ZÉRO 100M</div>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="setView('table')" id="tab-table">📋 TABLE</button>
+  <button class="tab" onclick="setView('chart')" id="tab-chart">📈 COURBES</button>
+  <button class="tab" onclick="setView('compare')" id="tab-compare">⚖️ COMPAR.</button>
+</div>
+
+<div class="controls">
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <span class="ctrl-label">MUNITION</span>
+      <div class="btn-group" id="load-btns"></div>
+    </div>
+  </div>
+  <div class="ctrl-row">
+    <div class="ctrl-group">
+      <span class="ctrl-label">VENT</span>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="15" step="0.5" value="5" id="wind-slider" oninput="updateWind()">
+        <span class="slider-val" id="wind-val">5.0 m/s</span>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">ANGLE VENT</span>
+      <select id="wind-angle" onchange="render()">
+        <option value="90">90° Plein travers ×1.00</option>
+        <option value="60">60° Oblique fort ×0.87</option>
+        <option value="45">45° Oblique ×0.71</option>
+        <option value="30">30° Léger ×0.50</option>
+        <option value="0">0° Face / dos ×0.00</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="load-badge" id="load-badge"></div>
+
+<div id="view-table">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>DIST (m)</th>
+          <th>CHUTE (cm)</th>
+          <th id="th-elev">ÉLÉV ↑ MRAD</th>
+          <th id="th-wind">DÉRIVE VENT</th>
+          <th>TEMPS (ms)</th>
+          <th>VITESSE (m/s)</th>
+          <th>ÉNERGIE (J)</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+  <div class="legend">
+    <div class="legend-title">RAPPEL MRAD</div>
+    <div class="legend-grid">
+      <span class="legend-item"><strong>1 mrad</strong> = 10 cm / 100m</span>
+      <span class="legend-item"><strong>1 mrad</strong> = 1 m / 1000m</span>
+      <span class="legend-item"><strong>0.1 mrad</strong> = 1 cm / 100m</span>
+      <span class="legend-item"><strong>1 clic</strong> = 0.1 mrad (standard)</span>
+    </div>
+  </div>
+</div>
+
+<div id="view-chart" style="display:none">
+  <div class="chart-wrap">
+    <div class="chart-btns">
+      <button class="chart-btn active" onclick="setChartMetric('mrad',this)">📐 Élévation MRAD</button>
+      <button class="chart-btn" onclick="setChartMetric('vel',this)">⚡ Vitesse m/s</button>
+      <button class="chart-btn" onclick="setChartMetric('energy',this)">💥 Énergie J</button>
+    </div>
+    <div class="chart-bg">
+      <svg id="main-chart" width="100%" viewBox="0 0 620 300" style="display:block"></svg>
+    </div>
+  </div>
+</div>
+
+<div id="view-compare" style="display:none">
+  <div class="table-wrap">
+    <table id="compare-table"></table>
+  </div>
+</div>
+
+<div class="footer-note">
+  ⚠️ Atmosphère standard ISA · Modèle G1 · Zéro 100m · Lunette +45mm · Données indicatives — valider sur le terrain avec votre combinaison arme/optique/munition.<br>
+  🔴 Rouge = vitesse subsonique (&lt;343 m/s) · ↑ Valeur positive = tourelle UP
+</div>
+
+<script>
+// ─── DONNÉES ─────────────────────────────────────────────────────────────────
+const LOADS = [
+  { id:'175smk',  label:'175gr Sierra MatchKing', short:'175gr SMK',  v0:840, bc:0.505, weight:175, color:'#00b4d8' },
+  { id:'168amax', label:'168gr Hornady A-MAX',    short:'168gr A-MAX', v0:823, bc:0.475, weight:168, color:'#22c55e' },
+  { id:'155sc',   label:'155gr Lapua Scenar',     short:'155gr Sc.',   v0:869, bc:0.508, weight:155, color:'#f4a922' },
+  { id:'150fmj',  label:'150gr FMJ milsurp',      short:'150gr FMJ',   v0:869, bc:0.397, weight:150, color:'#ef4444' },
+];
+const RANGES = [100,200,300,400,500,600,700,800,900,1000];
+
+// ─── BALISTIQUE G1 ────────────────────────────────────────────────────────────
+function calcG1(v0, bc, rangeM, sh=0.045) {
+  const g=9.81, rho=1.225, d=0.00762;
+  const bc_si = bc*703.07;
+  const A = Math.PI*(d/2)**2;
+
+  // Trouver l'angle de zéro à 100m
+  let angle=0;
+  for(let iter=0;iter<15;iter++){
+    let vx=v0*Math.cos(angle), vy=v0*Math.sin(angle), x=0, y=sh;
+    for(let i=0;i<200000;i++){
+      const v=Math.sqrt(vx*vx+vy*vy);
+      const Fd=(rho*A*v*v)/(2*bc_si);
+      const dt=0.5/v;
+      vx+=(-Fd*(vx/v))*dt; vy+=(-g-Fd*(vy/v))*dt;
+      x+=vx*dt; y+=vy*dt;
+      if(x>=100){ angle-=y/100; break; }
+    }
+  }
+
+  // Trajectoire à rangeM
+  let vx=v0*Math.cos(angle), vy=v0*Math.sin(angle), x=0, y=sh, t=0;
+  for(let i=0;i<500000;i++){
+    const v=Math.sqrt(vx*vx+vy*vy);
+    const Fd=(rho*A*v*v)/(2*bc_si);
+    const dt=0.5/v;
+    vx+=(-Fd*(vx/v))*dt; vy+=(-g-Fd*(vy/v))*dt;
+    x+=vx*dt; y+=vy*dt; t+=dt;
+    if(x>=rangeM) return { drop:y, time:t, vel:Math.sqrt(vx*vx+vy*vy) };
+  }
+  return {drop:0,time:0,vel:0};
+}
+
+function dropToMrad(dropM, rangeM){ return rangeM===0?0:(-dropM/rangeM)*1000; }
+function windMrad(v0, t, rangeM, vw){ if(rangeM===0)return 0; return (vw*(t-rangeM/v0)/rangeM)*1000; }
+
+// Pré-calcul
+const ALL_DATA = {};
+LOADS.forEach(l=>{
+  ALL_DATA[l.id] = RANGES.map(r=>{
+    const res = calcG1(l.v0, l.bc, r);
+    return {
+      range:r,
+      dropCm: res.drop*100,
+      mrad: dropToMrad(res.drop, r),
+      windBase: windMrad(l.v0, res.time, r, 1),
+      time: res.time,
+      vel: Math.round(res.vel),
+      energy: Math.round(0.5*(l.weight*0.0000648)*res.vel*res.vel)
+    };
+  });
+});
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let activeLoad = '175smk';
+let windSpeed = 5;
+let currentView = 'table';
+let chartMetric = 'mrad';
+
+function getLoad(){ return LOADS.find(l=>l.id===activeLoad); }
+function getData(){ return ALL_DATA[activeLoad]; }
+function getWFactor(){ return Math.abs(Math.sin(parseInt(document.getElementById('wind-angle').value)*Math.PI/180)); }
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init(){
+  // Load buttons
+  const btns = document.getElementById('load-btns');
+  LOADS.forEach(l=>{
+    const b = document.createElement('button');
+    b.className = 'btn-load' + (l.id===activeLoad?' active':'');
+    b.id = 'btn-'+l.id;
+    b.textContent = l.short;
+    b.onclick = ()=>{ activeLoad=l.id; document.querySelectorAll('.btn-load').forEach(x=>x.classList.remove('active')); b.classList.add('active'); render(); };
+    btns.appendChild(b);
+  });
+  render();
+}
+
+function updateWind(){
+  windSpeed = parseFloat(document.getElementById('wind-slider').value);
+  document.getElementById('wind-val').textContent = windSpeed.toFixed(1)+' m/s';
+  render();
+}
+
+function setView(v){
+  currentView = v;
+  ['table','chart','compare'].forEach(x=>{
+    document.getElementById('view-'+x).style.display = x===v?'block':'none';
+    document.getElementById('tab-'+x).classList.toggle('active', x===v);
+  });
+  render();
+}
+
+function setChartMetric(m, btn){
+  chartMetric = m;
+  document.querySelectorAll('.chart-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderChart();
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function render(){
+  const l = getLoad();
+  // Badge
+  document.getElementById('load-badge').innerHTML =
+    `<span style="color:${l.color};font-weight:700">■</span> ${l.label} &nbsp;|&nbsp; V₀ = <strong>${l.v0} m/s</strong> &nbsp;|&nbsp; BC G1 = <strong>${l.bc}</strong> &nbsp;|&nbsp; ${l.weight}gr`;
+
+  // Wind header
+  const wf = getWFactor();
+  document.getElementById('th-wind').textContent = `VENT ${windSpeed}m/s ×${wf.toFixed(2)} (mrad)`;
+
+  if(currentView==='table') renderTable();
+  if(currentView==='chart') renderChart();
+  if(currentView==='compare') renderCompare();
+}
+
+function renderTable(){
+  const l = getLoad();
+  const data = getData();
+  const wf = getWFactor();
+  let html = '';
+  data.forEach((row,i)=>{
+    const wind = row.windBase * windSpeed * wf;
+    const sub = row.vel < 343;
+    const bg = i%2===0 ? '' : 'background:rgba(255,255,255,0.02)';
+    const leftBorder = sub ? 'border-left:3px solid #ef4444' : 'border-left:3px solid transparent';
+    const mradPill = `<span class="mrad-pill" style="background:${l.color}22;color:${l.color}">${row.mrad>=0?'+':''}${row.mrad.toFixed(2)}</span>`;
+    const windPill = `<span class="wind-pill">${wind>=0?'+':''}${wind.toFixed(2)}</span>`;
+    const velColor = sub ? '#ef4444' : '#c9d8f0';
+    const fillColor = sub ? '#ef4444' : '#22c55e';
+    const fillW = Math.min(100, (row.vel/900)*100);
+    html += `<tr style="${bg};${leftBorder}">
+      <td class="td-dist" style="color:${l.color}">${row.range}</td>
+      <td class="td-drop">${row.dropCm>0?'+':''}${row.dropCm.toFixed(1)}</td>
+      <td>${mradPill}</td>
+      <td>${windPill}</td>
+      <td style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">${Math.round(row.time*1000)}</td>
+      <td style="color:${velColor};font-family:var(--font-mono)">${row.vel}${sub?`<span class="td-sub">SUB</span>`:''}</td>
+      <td style="font-family:var(--font-mono);font-size:12px;color:${row.energy<800?'#f97316':'var(--text)'}">
+        ${row.energy}
+        <div class="vel-bar"><div class="vel-fill" style="width:${fillW}%;background:${fillColor}"></div></div>
+      </td>
+    </tr>`;
+  });
+  document.getElementById('table-body').innerHTML = html;
+}
+
+function renderChart(){
+  const l = getLoad();
+  const data = getData();
+  const wf = getWFactor();
+  const svg = document.getElementById('main-chart');
+  const W=620, H=300, pL=55, pR=20, pT=22, pB=40;
+  const iW=W-pL-pR, iH=H-pT-pB;
+
+  const vals = data.map(d=> chartMetric==='mrad' ? Math.abs(d.mrad) : chartMetric==='vel' ? d.vel : d.energy);
+  const maxV = chartMetric==='vel' ? 920 : Math.max(...vals)*1.15;
+  const windVals = data.map(d=> d.windBase * windSpeed * wf);
+
+  const xS = r => pL + ((r-100)/900)*iW;
+  const yS = v => pT + iH - (v/maxV)*iH;
+
+  const COLORS = {mrad: l.color, vel:'#22c55e', energy:'#f4a922'};
+  const C = COLORS[chartMetric];
+
+  let pathMain = data.map((d,i)=>`${i===0?'M':'L'} ${xS(d.range).toFixed(1)} ${yS(vals[i]).toFixed(1)}`).join(' ');
+  let pathWind = data.map((d,i)=>`${i===0?'M':'L'} ${xS(d.range).toFixed(1)} ${yS(windVals[i]).toFixed(1)}`).join(' ');
+
+  let inner = `
+    <rect width="${W}" height="${H}" fill="#111827"/>
+    <!-- grid -->
+    ${[0.25,0.5,0.75,1].map(f=>`<line x1="${pL}" x2="${W-pR}" y1="${(pT+(1-f)*iH).toFixed(1)}" y2="${(pT+(1-f)*iH).toFixed(1)}" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="4,4"/>`).join('')}
+    ${RANGES.map(r=>`<line x1="${xS(r).toFixed(1)}" x2="${xS(r).toFixed(1)}" y1="${pT}" y2="${pT+iH}" stroke="#141d2e" stroke-width="1"/>`).join('')}
+    <!-- axes -->
+    <line x1="${pL}" x2="${W-pR}" y1="${pT+iH}" y2="${pT+iH}" stroke="#2a4060" stroke-width="2"/>
+    <line x1="${pL}" x2="${pL}" y1="${pT}" y2="${pT+iH}" stroke="#2a4060" stroke-width="2"/>
+    <!-- labels X -->
+    ${RANGES.map(r=>`<text x="${xS(r).toFixed(1)}" y="${pT+iH+18}" text-anchor="middle" fill="#4a6080" font-size="11">${r}</text>`).join('')}
+    <text x="${(pL+iW/2).toFixed(0)}" y="${H-3}" text-anchor="middle" fill="#4a6080" font-size="10">Distance (m)</text>
+    <!-- labels Y -->
+    ${[0,0.25,0.5,0.75,1].map(f=>{
+      const v=f*maxV;
+      return `<text x="${pL-6}" y="${(yS(v)+4).toFixed(1)}" text-anchor="end" fill="#4a6080" font-size="10">${v.toFixed(chartMetric==='mrad'?1:0)}</text>`;
+    }).join('')}
+    <!-- vent -->
+    ${chartMetric==='mrad' && windSpeed>0 ? `<path d="${pathWind}" fill="none" stroke="#0077b6" stroke-width="2" stroke-dasharray="6,3" opacity="0.8"/>` : ''}
+    <!-- courbe principale -->
+    <path d="${pathMain}" fill="none" stroke="${C}" stroke-width="3"/>
+    <!-- points -->
+    ${data.map((d,i)=>`<circle cx="${xS(d.range).toFixed(1)}" cy="${yS(vals[i]).toFixed(1)}" r="5" fill="${C}" stroke="#0a0f1e" stroke-width="2"/>`).join('')}
+    <!-- valeurs -->
+    ${data.map((d,i)=>`<text x="${xS(d.range).toFixed(1)}" y="${(yS(vals[i])-10).toFixed(1)}" text-anchor="middle" fill="${C}" font-size="10" font-weight="bold">${chartMetric==='mrad'?vals[i].toFixed(2):Math.round(vals[i])}</text>`).join('')}
+    <!-- son -->
+    ${chartMetric==='vel' ? `<line x1="${pL}" x2="${W-pR}" y1="${yS(343).toFixed(1)}" y2="${yS(343).toFixed(1)}" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="8,4"/>
+    <text x="${W-pR-4}" y="${(yS(343)-5).toFixed(1)}" text-anchor="end" fill="#ef4444" font-size="10">343 m/s</text>` : ''}
+    <!-- légende -->
+    <rect x="${pL+10}" y="${pT+10}" width="14" height="3" fill="${C}" rx="1"/>
+    <text x="${pL+28}" y="${pT+16}" fill="${C}" font-size="11">${chartMetric==='mrad'?`Élévation (${l.weight}gr)`:chartMetric==='vel'?'Vitesse (m/s)':'Énergie (J)'}</text>
+    ${chartMetric==='mrad' && windSpeed>0 ? `<rect x="${pL+210}" y="${pT+10}" width="14" height="3" fill="#0077b6" rx="1"/>
+    <text x="${pL+228}" y="${pT+16}" fill="#0077b6" font-size="11">Vent ${windSpeed}m/s</text>` : ''}
+  `;
+  svg.innerHTML = inner;
+}
+
+function renderCompare(){
+  const wf = getWFactor();
+  let html = `<thead><tr style="background:var(--bg2)">
+    <th class="compare-head" style="padding:8px 10px;color:var(--muted);border-bottom:1px solid var(--border)">DIST</th>
+    ${LOADS.map(l=>`<th colspan="2" class="compare-head" style="padding:8px 10px;color:${l.color};border-bottom:1px solid var(--border)">${l.short}</th>`).join('')}
+  </tr>
+  <tr style="background:var(--bg)">
+    <th></th>
+    ${LOADS.map(l=>`
+      <th style="padding:3px 8px;font-family:var(--font-head);font-size:9px;font-weight:700;letter-spacing:1px;color:${l.color};opacity:0.7;border-bottom:1px solid var(--border)">ÉLÉV</th>
+      <th style="padding:3px 8px;font-family:var(--font-head);font-size:9px;font-weight:700;letter-spacing:1px;color:var(--accent);opacity:0.7;border-bottom:1px solid var(--border)">VENT</th>
+    `).join('')}
+  </tr></thead><tbody>`;
+
+  RANGES.forEach((r,i)=>{
+    html += `<tr style="${i%2===0?'':'background:rgba(255,255,255,0.02)'}">
+      <td style="padding:8px 10px;font-family:var(--font-head);font-weight:700;font-size:14px;color:var(--text);text-align:center">${r}</td>
+      ${LOADS.map(l=>{
+        const row = ALL_DATA[l.id].find(d=>d.range===r);
+        const wind = row.windBase * windSpeed * wf;
+        return `
+          <td style="padding:7px 8px;text-align:center;font-family:var(--font-mono);font-weight:700;color:${l.color};font-size:13px">${row.mrad>=0?'+':''}${row.mrad.toFixed(2)}</td>
+          <td style="padding:7px 8px;text-align:center;font-family:var(--font-mono);color:var(--accent);font-size:12px">${wind>=0?'+':''}${wind.toFixed(2)}</td>
+        `;
+      }).join('')}
+    </tr>`;
+  });
+
+  html += '</tbody>';
+  document.getElementById('compare-table').innerHTML = html;
+}
+
+init();
+</script>
+</body>
+</html>
