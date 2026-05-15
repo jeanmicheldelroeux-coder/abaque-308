@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MEGAROIDS">
+<meta name="theme-color" content="#000000">
+<title>MEGAROIDS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  html, body {
+    background: #000;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    color: #d8f8e0;
+    touch-action: none;
+  }
+  #wrap {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #051008 0%, #000 75%);
+  }
+  canvas {
+    display: block;
+    background: #000;
+    box-shadow: 0 0 60px rgba(60,255,140,0.12), inset 0 0 120px rgba(0,255,120,0.04);
+    image-rendering: pixelated;
+  }
+
+  /* Overlays */
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .screen.show { pointer-events: auto; }
+  .screen.hide { display: none; }
+  .title {
+    font-size: clamp(36px, 12vw, 96px);
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    color: #6dffae;
+    text-shadow: 0 0 12px #2bff8a, 0 0 32px #00cc66;
+    margin-bottom: 8px;
+  }
+  .sub {
+    font-size: clamp(13px, 3.4vw, 18px);
+    color: #4fcf8a;
+    letter-spacing: 0.25em;
+    margin-bottom: 34px;
+    opacity: 0.85;
+  }
+  .btn {
+    pointer-events: auto;
+    font-family: inherit;
+    font-size: clamp(16px, 4.6vw, 22px);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: #001a0c;
+    background: #4fffa0;
+    border: none;
+    padding: 14px 38px;
+    border-radius: 4px;
+    cursor: pointer;
+    box-shadow: 0 0 24px rgba(79,255,160,0.55);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { box-shadow: 0 0 40px rgba(79,255,160,0.9); } }
+  .hint {
+    margin-top: 26px;
+    font-size: clamp(11px, 2.9vw, 14px);
+    color: #2f9d66;
+    line-height: 1.9;
+    letter-spacing: 0.08em;
+  }
+  .gameover { color:#ff6d6d; text-shadow:0 0 12px #ff2b2b,0 0 32px #cc0000; }
+  .scoreline { font-size: clamp(16px,4.4vw,24px); color:#bfffd8; margin-bottom:6px; letter-spacing:0.14em; }
+  .hiline { font-size: clamp(13px,3.4vw,17px); color:#4fcf8a; margin-bottom:30px; letter-spacing:0.14em; }
+
+  /* Touch controls */
+  #touch {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: none;
+  }
+  #touch.on { display: block; }
+  .pad {
+    position: absolute;
+    pointer-events: auto;
+    width: 78px; height: 78px;
+    border: 2px solid rgba(110,255,174,0.4);
+    border-radius: 50%;
+    background: rgba(40,120,80,0.16);
+    color: #9dffc8;
+    font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(2px);
+  }
+  .pad:active, .pad.act { background: rgba(79,255,160,0.32); border-color:#6dffae; }
+  #bLeft  { left: 20px;  bottom: 104px; }
+  #bRight { left: 112px; bottom: 104px; }
+  #bThrust{ left: 66px;  bottom: 196px; }
+  #bFire  { right: 24px; bottom: 120px; width: 96px; height: 96px; font-size: 15px; letter-spacing:0.1em; }
+  #bHyper { right: 40px; bottom: 232px; width: 64px; height: 64px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+
+<div id="touch">
+  <div class="pad" id="bLeft">&#9664;</div>
+  <div class="pad" id="bRight">&#9654;</div>
+  <div class="pad" id="bThrust">&#9650;</div>
+  <div class="pad" id="bFire">FIRE</div>
+  <div class="pad" id="bHyper">HYPER</div>
+</div>
+
+<div class="screen show" id="startScreen">
+  <div class="title">MEGAROIDS</div>
+  <div class="sub">VECTOR ASTEROID FIELD</div>
+  <button class="btn" id="startBtn">INSERT COIN</button>
+  <div class="hint" id="startHint"></div>
+</div>
+
+<div class="screen hide" id="overScreen">
+  <div class="title gameover">GAME OVER</div>
+  <div class="scoreline" id="finalScore">SCORE 0</div>
+  <div class="hiline" id="finalHi">HI 0</div>
+  <button class="btn" id="againBtn">REPLAY</button>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  // ---- Viewport ----
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---- Audio (WebAudio bleeps, no assets) ----
+  let AC = null;
+  function audio() {
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+    if (AC && AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  function beep(freq, dur, type, vol) {
+    const ac = audio(); if (!ac) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'square';
+    o.frequency.value = freq;
+    g.gain.value = 0.0001;
+    o.connect(g); g.connect(ac.destination);
+    const t = ac.currentTime;
+    g.gain.exponentialRampToValueAtTime(vol || 0.18, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noiseBurst(dur, vol) {
+    const ac = audio(); if (!ac) return;
+    const n = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const g = ac.createGain(); g.gain.value = vol || 0.25;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+    src.connect(f); f.connect(g); g.connect(ac.destination);
+    src.start();
+  }
+  const sfx = {
+    fire:    () => beep(880, 0.08, 'square', 0.10),
+    thrust:  () => beep(70, 0.06, 'sawtooth', 0.05),
+    bigBoom: () => noiseBurst(0.45, 0.32),
+    medBoom: () => noiseBurst(0.30, 0.26),
+    smlBoom: () => noiseBurst(0.18, 0.20),
+    ufo:     () => beep(220, 0.10, 'sawtooth', 0.06),
+    ufoFire: () => beep(440, 0.10, 'triangle', 0.10),
+    hyper:   () => beep(1200, 0.18, 'sine', 0.10),
+    death:   () => { noiseBurst(0.6, 0.34); beep(120, 0.5, 'sawtooth', 0.12); },
+    extra:   () => { beep(660,0.1,'square',0.14); setTimeout(()=>beep(990,0.14,'square',0.14),110); }
+  };
+
+  // ---- Math helpers ----
+  const TAU = Math.PI * 2;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  function wrap(o) {
+    if (o.x < -o.r) o.x += W + o.r * 2;
+    else if (o.x > W + o.r) o.x -= W + o.r * 2;
+    if (o.y < -o.r) o.y += H + o.r * 2;
+    else if (o.y > H + o.r) o.y -= H + o.r * 2;
+  }
+  function hit(a, b, pad) {
+    const dx = a.x - b.x, dy = a.y - b.y, rr = a.r + b.r + (pad || 0);
+    return dx * dx + dy * dy < rr * rr;
+  }
+
+  // ---- Game state ----
+  const G = {
+    state: 'start',     // start | play | dead | over
+    score: 0,
+    hi: +(localStorage.getItem('megaroids_hi') || 0),
+    lives: 0,
+    level: 0,
+    nextExtra: 10000,
+    ship: null,
+    rocks: [],
+    bullets: [],
+    eb: [],            // enemy bullets
+    parts: [],         // particles
+    ufo: null,
+    ufoTimer: 0,
+    respawn: 0,
+    levelMsg: 0
+  };
+
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+    keys[e.code] = true;
+    if (e.code === 'Enter') { if (G.state==='start') startGame(); else if (G.state==='over') startGame(); }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // touch buttons
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  function bindPad(id, code) {
+    const el = document.getElementById(id);
+    const on  = e => { e.preventDefault(); keys[code] = true;  el.classList.add('act'); };
+    const off = e => { e.preventDefault(); keys[code] = false; el.classList.remove('act'); };
+    el.addEventListener('touchstart', on,  { passive:false });
+    el.addEventListener('touchend',   off, { passive:false });
+    el.addEventListener('touchcancel',off, { passive:false });
+    el.addEventListener('mousedown',  on);
+    el.addEventListener('mouseup',    off);
+    el.addEventListener('mouseleave', off);
+  }
+  bindPad('bLeft','ArrowLeft');
+  bindPad('bRight','ArrowRight');
+  bindPad('bThrust','ArrowUp');
+  bindPad('bFire','Space');
+  bindPad('bHyper','KeyH');
+
+  // ---- Entities ----
+  function makeShip() {
+    return { x: W/2, y: H/2, r: 14, a: -Math.PI/2, vx:0, vy:0,
+             thrust:false, cool:0, inv:120, hyperCd:0, alive:true };
+  }
+
+  function makeRock(x, y, size) {
+    // size: 3 big, 2 med, 1 small
+    const r = size === 3 ? rand(46,62) : size === 2 ? rand(26,34) : rand(13,18);
+    const verts = 9 + Math.floor(rand(0,4));
+    const shape = [];
+    for (let i = 0; i < verts; i++) shape.push(rand(0.72, 1.15));
+    const sp = (4 - size) * rand(0.35, 0.7);
+    const ang = rand(0, TAU);
+    return {
+      x, y, r, size, shape,
+      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      rot: rand(-0.02, 0.02), spin: rand(0, TAU)
+    };
+  }
+
+  function makeUFO() {
+    const fromLeft = Math.random() < 0.5;
+    const small = G.score > 8000 && Math.random() < 0.4;
+    return {
+      x: fromLeft ? -30 : W + 30, y: rand(60, H - 60),
+      r: small ? 13 : 22, small,
+      vx: (fromLeft ? 1 : -1) * rand(1.4, 2.2),
+      vy: 0, dirT: 0, fireT: 40
+    };
+  }
+
+  function explode(x, y, n, col) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), s = rand(0.6, 4.2);
+      G.parts.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s,
+                     life: rand(20, 46), max: 46, col: col || '#9dffc8' });
+    }
+  }
+
+  // ---- Level / spawn ----
+  function spawnLevel() {
+    G.rocks.length = 0;
+    const n = 4 + G.level;
+    for (let i = 0; i < n; i++) {
+      let x, y, tries = 0;
+      do {
+        x = rand(0, W); y = rand(0, H); tries++;
+      } while (tries < 30 && G.ship &&
+               (x-G.ship.x)**2 + (y-G.ship.y)**2 < 200*200);
+      G.rocks.push(makeRock(x, y, 3));
+    }
+    G.levelMsg = 110;
+  }
+
+  function startGame() {
+    audio();
+    G.state = 'play';
+    G.score = 0; G.lives = 3; G.level = 1; G.nextExtra = 10000;
+    G.bullets.length = 0; G.eb.length = 0; G.parts.length = 0;
+    G.ufo = null; G.ufoTimer = rand(900, 1500); G.respawn = 0;
+    G.ship = makeShip();
+    spawnLevel();
+    document.getElementById('startScreen').className = 'screen hide';
+    document.getElementById('overScreen').className = 'screen hide';
+    document.getElementById('touch').className = isTouch ? 'on' : '';
+  }
+
+  function endGame() {
+    G.state = 'over';
+    if (G.score > G.hi) { G.hi = G.score; localStorage.setItem('megaroids_hi', G.hi); }
+    document.getElementById('finalScore').textContent = 'SCORE ' + G.score;
+    document.getElementById('finalHi').textContent = 'HI ' + G.hi;
+    document.getElementById('overScreen').className = 'screen show';
+    document.getElementById('touch').className = '';
+  }
+
+  function addScore(p) {
+    G.score += p;
+    if (G.score >= G.nextExtra) {
+      G.lives++; G.nextExtra += 10000; sfx.extra();
+    }
+  }
+
+  function shipDie() {
+    if (!G.ship.alive) return;
+    sfx.death();
+    explode(G.ship.x, G.ship.y, 34, '#ff8a6d');
+    G.ship.alive = false;
+    G.lives--;
+    if (G.lives <= 0) { G.respawn = 90; }
+    else { G.respawn = 80; }
+  }
+
+  function splitRock(idx) {
+    const rk = G.rocks[idx];
+    G.rocks.splice(idx, 1);
+    if (rk.size === 3) { addScore(20); sfx.bigBoom(); explode(rk.x,rk.y,16,'#9dffc8'); }
+    else if (rk.size === 2) { addScore(50); sfx.medBoom(); explode(rk.x,rk.y,12,'#9dffc8'); }
+    else { addScore(100); sfx.smlBoom(); explode(rk.x,rk.y,9,'#9dffc8'); }
+    if (rk.size > 1) {
+      for (let i = 0; i < 2; i++) {
+        const c = makeRock(rk.x, rk.y, rk.size - 1);
+        c.vx += rk.vx * 0.4; c.vy += rk.vy * 0.4;
+        G.rocks.push(c);
+      }
+    }
+  }
+
+  // ---- Update ----
+  function update() {
+    if (G.state !== 'play') return;
+
+    const s = G.ship;
+
+    // Respawn / level / game-over flow
+    if (G.respawn > 0) {
+      G.respawn--;
+      if (G.respawn === 0) {
+        if (G.lives <= 0) { endGame(); return; }
+        // wait for a clear-ish center before respawning
+        G.ship = makeShip();
+      }
+    }
+
+    if (s && s.alive) {
+      if (keys['ArrowLeft'])  s.a -= 0.072;
+      if (keys['ArrowRight']) s.a += 0.072;
+      s.thrust = !!keys['ArrowUp'];
+      if (s.thrust) {
+        s.vx += Math.cos(s.a) * 0.16;
+        s.vy += Math.sin(s.a) * 0.16;
+        if (Math.random() < 0.5) sfx.thrust();
+        G.parts.push({ x: s.x - Math.cos(s.a)*14, y: s.y - Math.sin(s.a)*14,
+          vx: -Math.cos(s.a)*rand(1,3)+rand(-.5,.5), vy: -Math.sin(s.a)*rand(1,3)+rand(-.5,.5),
+          life: 16, max: 16, col: '#ffd86d' });
+      }
+      const sp = Math.hypot(s.vx, s.vy), MAX = 8;
+      if (sp > MAX) { s.vx *= MAX/sp; s.vy *= MAX/sp; }
+      s.vx *= 0.992; s.vy *= 0.992;
+      s.x += s.vx; s.y += s.vy;
+      wrap(s);
+      if (s.cool > 0) s.cool--;
+      if (s.hyperCd > 0) s.hyperCd--;
+      if (s.inv > 0) s.inv--;
+
+      if (keys['Space'] && s.cool <= 0 && G.bullets.length < 5) {
+        G.bullets.push({
+          x: s.x + Math.cos(s.a)*16, y: s.y + Math.sin(s.a)*16,
+          vx: Math.cos(s.a)*10 + s.vx, vy: Math.sin(s.a)*10 + s.vy,
+          r: 2, life: 64
+        });
+        s.cool = 9; sfx.fire();
+      }
+      if (keys['KeyH'] && s.hyperCd <= 0) {
+        sfx.hyper(); explode(s.x, s.y, 12, '#6dffae');
+        s.x = rand(40, W-40); s.y = rand(40, H-40);
+        s.vx = s.vy = 0; s.hyperCd = 90; s.inv = 50;
+      }
+    }
+
+    // bullets
+    for (let i = G.bullets.length - 1; i >= 0; i--) {
+      const b = G.bullets[i];
+      b.x += b.vx; b.y += b.vy; wrap(b);
+      if (--b.life <= 0) G.bullets.splice(i, 1);
+    }
+
+    // rocks
+    for (const rk of G.rocks) {
+      rk.x += rk.vx; rk.y += rk.vy; rk.spin += rk.rot; wrap(rk);
+    }
+
+    // bullet vs rock
+    for (let i = G.bullets.length - 1; i >= 0; i--) {
+      const b = G.bullets[i];
+      let done = false;
+      for (let j = G.rocks.length - 1; j >= 0; j--) {
+        if (hit(b, G.rocks[j])) { G.bullets.splice(i,1); splitRock(j); done = true; break; }
+      }
+      if (done) continue;
+      // bullet vs ufo
+      if (G.ufo && hit(b, G.ufo)) {
+        G.bullets.splice(i,1);
+        explode(G.ufo.x, G.ufo.y, 20, '#ffd86d');
+        addScore(G.ufo.small ? 1000 : 200);
+        sfx.medBoom(); G.ufo = null;
+      }
+    }
+
+    // ship vs rock
+    if (s && s.alive && s.inv <= 0) {
+      for (let j = G.rocks.length - 1; j >= 0; j--) {
+        if (hit(s, G.rocks[j])) { splitRock(j); shipDie(); break; }
+      }
+    }
+
+    // UFO
+    if (!G.ufo) {
+      if (--G.ufoTimer <= 0 && G.rocks.length > 0) { G.ufo = makeUFO(); G.ufoTimer = rand(1100, 1900); }
+    } else {
+      const u = G.ufo;
+      u.x += u.vx; u.y += u.vy;
+      if (--u.dirT <= 0) { u.vy = rand(-1.4,1.4); u.dirT = rand(40, 90); }
+      u.y = Math.max(30, Math.min(H-30, u.y));
+      if ((u.vx > 0 && u.x > W + 40) || (u.vx < 0 && u.x < -40)) G.ufo = null;
+      else {
+        if (Math.random() < 0.02) sfx.ufo();
+        if (--u.fireT <= 0 && s && s.alive) {
+          let ang;
+          if (u.small) {
+            ang = Math.atan2(s.y - u.y, s.x - u.x) + rand(-0.16, 0.16);
+          } else ang = rand(0, TAU);
+          G.eb.push({ x:u.x, y:u.y, vx:Math.cos(ang)*5, vy:Math.sin(ang)*5, r:2.5, life:90 });
+          sfx.ufoFire();
+          u.fireT = rand(45, 90);
+        }
+        // ufo vs rock
+        for (let j = G.rocks.length - 1; j >= 0; j--) {
+          if (hit(u, G.rocks[j])) { splitRock(j); explode(u.x,u.y,16,'#ffd86d'); G.ufo=null; break; }
+        }
+      }
+    }
+
+    // enemy bullets
+    for (let i = G.eb.length - 1; i >= 0; i--) {
+      const b = G.eb[i];
+      b.x += b.vx; b.y += b.vy; wrap(b);
+      if (--b.life <= 0) { G.eb.splice(i,1); continue; }
+      if (s && s.alive && s.inv <= 0 && hit(b, s)) { G.eb.splice(i,1); shipDie(); }
+    }
+
+    // particles
+    for (let i = G.parts.length - 1; i >= 0; i--) {
+      const p = G.parts[i];
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy *= 0.97;
+      if (--p.life <= 0) G.parts.splice(i, 1);
+    }
+
+    // level clear
+    if (G.rocks.length === 0 && G.respawn === 0 && (!s || s.alive)) {
+      G.level++;
+      spawnLevel();
+    }
+
+    if (G.levelMsg > 0) G.levelMsg--;
+  }
+
+  // ---- Render ----
+  function line(pts, closed, color, glow, lw) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw || 1.8;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = glow == null ? 8 : glow;
+    ctx.beginPath();
+    ctx.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i+1]);
+    if (closed) ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawShip(s) {
+    if (!s || !s.alive) return;
+    if (s.inv > 0 && Math.floor(s.inv/4) % 2 === 0) return; // blink
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.a);
+    line([16,0, -12,-11, -6,0, -12,11], true, '#7dffb0', 10, 2);
+    ctx.restore();
+  }
+
+  function drawRock(rk) {
+    const pts = [];
+    const n = rk.shape.length;
+    for (let i = 0; i < n; i++) {
+      const ang = rk.spin + (i / n) * TAU;
+      pts.push(rk.x + Math.cos(ang) * rk.r * rk.shape[i],
+               rk.y + Math.sin(ang) * rk.r * rk.shape[i]);
+    }
+    line(pts, true, '#b8e8c8', 7, 1.8);
+  }
+
+  function drawUFO(u) {
+    ctx.save();
+    ctx.translate(u.x, u.y);
+    const k = u.r / 22;
+    line([-22*k,0, -10*k,8*k, 10*k,8*k, 22*k,0, 10*k,-8*k, -10*k,-8*k], true, '#ffd86d', 10, 2);
+    line([-22*k,0, 22*k,0], false, '#ffd86d', 8, 1.6);
+    line([-9*k,-8*k, -5*k,-15*k, 5*k,-15*k, 9*k,-8*k], false, '#ffd86d', 8, 1.6);
+    ctx.restore();
+  }
+
+  function hudText(t, x, y, size, color, align) {
+    ctx.save();
+    ctx.font = '700 ' + size + 'px "Courier New", monospace';
+    ctx.fillStyle = color || '#7dffb0';
+    ctx.textAlign = align || 'left';
+    ctx.shadowColor = color || '#7dffb0';
+    ctx.shadowBlur = 8;
+    ctx.fillText(t, x, y);
+    ctx.restore();
+  }
+
+  function drawShipIcon(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-Math.PI/2);
+    line([10,0, -8,-7, -4,0, -8,7], true, '#7dffb0', 6, 1.6);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    // subtle scanlines
+    ctx.save();
+    ctx.globalAlpha = 0.05;
+    ctx.fillStyle = '#3dff8a';
+    for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+    ctx.restore();
+
+    if (G.state === 'play' || G.state === 'over' || G.state === 'dead') {
+      for (const rk of G.rocks) drawRock(rk);
+      if (G.ufo) drawUFO(G.ufo);
+
+      ctx.save();
+      for (const b of G.bullets) {
+        ctx.fillStyle = '#eafff0';
+        ctx.shadowColor = '#eafff0'; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+      }
+      for (const b of G.eb) {
+        ctx.fillStyle = '#ff9d6d'; ctx.shadowColor = '#ff6d6d'; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+
+      for (const p of G.parts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.max);
+        ctx.fillStyle = p.col;
+        ctx.shadowColor = p.col; ctx.shadowBlur = 6;
+        ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+        ctx.restore();
+      }
+
+      drawShip(G.ship);
+
+      // HUD
+      hudText(String(G.score).padStart(6,'0'), 22, 44, 30, '#bfffd8');
+      hudText('HI ' + (Math.max(G.hi,G.score)), 22, 70, 15, '#4fcf8a');
+      for (let i = 0; i < G.lives; i++) drawShipIcon(W - 28 - i*26, 36);
+      hudText('LV ' + G.level, W - 22, 66, 15, '#4fcf8a', 'right');
+
+      if (G.levelMsg > 0 && G.state === 'play') {
+        const a = Math.min(1, G.levelMsg / 30);
+        ctx.save(); ctx.globalAlpha = a;
+        hudText('WAVE ' + G.level, W/2, H/2 - 60, 34, '#6dffae', 'center');
+        ctx.restore();
+      }
+    }
+  }
+
+  // ---- Loop ----
+  let last = performance.now(), acc = 0;
+  const STEP = 1000 / 60;
+  function frame(now) {
+    acc += Math.min(now - last, 100);
+    last = now;
+    while (acc >= STEP) { update(); acc -= STEP; }
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- UI wiring ----
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('againBtn').addEventListener('click', startGame);
+  document.getElementById('startHint').innerHTML = isTouch
+    ? 'PAVÉS TACTILES&nbsp;: TOURNER · POUSSÉE · FEU · HYPER'
+    : '&#8592; &#8594; TOURNER&nbsp;&nbsp;·&nbsp;&nbsp;&#8593; POUSSÉE&nbsp;&nbsp;·&nbsp;&nbsp;ESPACE FEU&nbsp;&nbsp;·&nbsp;&nbsp;H HYPERSPACE';
+
+  // show HI on start screen
+  if (G.hi > 0) {
+    const sub = document.querySelector('#startScreen .sub');
+    sub.textContent = 'VECTOR ASTEROID FIELD  ·  HI ' + G.hi;
+  }
+})();
+</script>
+</body>
+</html>
